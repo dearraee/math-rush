@@ -652,30 +652,29 @@
   .level-path {
     height: 650px;
   }
-
-  .level-node {
-    width: 65px;
-    height: 65px;
-  }
+.level-node {
+  width: 75px;
+  height: 75px;
+}
 
   .level-node b {
     font-size: 21px;
   }
 
   .level-path .level-node:nth-child(2) {
-    left: calc(50% + 10px);
+    left: calc(50% + 25px);
   }
 
   .level-path .level-node:nth-child(3) {
-    left: calc(50% - 85px);
+    left: calc(50% - 100px);
   }
 
   .level-path .level-node:nth-child(4) {
-    left: calc(50% + 15px);
+    left: calc(50% + 25px);
   }
 
   .level-path .level-node:nth-child(5) {
-    left: calc(50% - 85px);
+    left: calc(50% - 100px);
   }
 }
 
@@ -872,5 +871,13 @@
   }
 }
 
-/* ===== BIG CHARACTER UNLOCK POPUP ===== */
 
+/* MOBILE MAP PATH FIX */
+@media (max-width: 600px) {
+  .level-path::before {
+    background-size: 100% 100%;
+    background-position: center;
+    transform: scaleX(0.9);
+    transform-origin: center;
+  }
+}
