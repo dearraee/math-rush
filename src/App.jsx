@@ -33,7 +33,7 @@ const worldLevels = [
 ];
 
 const TOTAL_QUESTIONS = 15;
-const GAME_TIME = 90;
+const GAME_TIME = 120;
 const STARTING_LIVES = 5;
 
 function readStorage(key, fallback) {
