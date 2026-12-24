@@ -877,7 +877,7 @@
   .level-path::before {
     background-size: 100% 100%;
     background-position: center;
-    transform: scaleX(0.75);
+    transform: scaleX(1.15);
     transform-origin: center;
   }
 }
