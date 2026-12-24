@@ -875,10 +875,9 @@
 /* MOBILE MAP PATH FIX */
 @media (max-width: 600px) and (orientation: portrait) {
   .level-path::before {
-    background-size: 100% 115%;
+    background-size: 100% 100%;
     background-position: center;
-    background-repeat: no-repeat;
-    transform: scaleX(1.15);
+    transform: translateX(0);
     transform-origin: center;
   }
 }
