@@ -568,8 +568,11 @@ const buyCharacter = (item) => {
               <div className="challenge-panel result-panel">
                 <div className="result-trophy">{stars === 0 ? "💪" : "🏆"}</div>
                 <div className="eyebrow">CHALLENGE COMPLETE</div>
-                <h1>{isBM ? "Permainan tamat!" : "Game over!"}</h1>
-                <p>{questionsAnswered >= TOTAL_QUESTIONS ? "Level completed!" : "Great effort! Keep practising!"}</p>
+<h1>
+  {questionsAnswered >= TOTAL_QUESTIONS
+    ? (isBM ? "Tahniah! Level selesai!" : "Victory!")
+    : (isBM ? "Permainan tamat!" : "Game Over!")}
+</h1>                <p>{questionsAnswered >= TOTAL_QUESTIONS ? "Level completed!" : "Great effort! Keep practising!"}</p>
                 <div className="result-score">{score}<small>POINTS</small></div>
                 <div className="result-stars">
                   {[1,2,3].map(n => <Star key={n} fill={n <= stars ? "#ffbf38" : "none"} color={n <= stars ? "#ffbf38" : "#cbd2df"} size={35}/>)}
