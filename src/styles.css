@@ -649,9 +649,6 @@
     padding: 15px;
   }
 
-  .level-path {
-    height: 650px;
-  }
 .level-node {
   width: 75px;
   height: 75px;
@@ -871,13 +868,28 @@
   }
 }
 
-
-/* MOBILE MAP PATH FIX */
+/* FIX MOBILE PORTRAIT MAP PATH */
 @media (max-width: 600px) and (orientation: portrait) {
   .level-path::before {
-    background-size: 100% 100%;
-    background-position: center;
-    transform: translateX(0);
-    transform-origin: center;
+    background-size: 500px 680px;
+    background-position: center top;
+    background-repeat: no-repeat;
+    transform: none;
+  }
+
+  .level-path .level-node:nth-child(2) {
+    left: calc(50% + 25px);
+  }
+
+  .level-path .level-node:nth-child(3) {
+    left: calc(50% - 105px);
+  }
+
+  .level-path .level-node:nth-child(4) {
+    left: calc(50% + 30px);
+  }
+
+  .level-path .level-node:nth-child(5) {
+    left: calc(50% - 105px);
   }
 }
