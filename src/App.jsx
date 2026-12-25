@@ -31,11 +31,17 @@ const worldLevels = [
   { number:4, name:"Division Falls", operation:"÷", difficulty:"beginner", emoji:"➗" },
   { number:5, name:"Champion Castle", operation:"+", difficulty:"intermediate", emoji:"🏰" }
 ];
+const speedyLevels = [
+  { number:1, name:"Rookie Racer", emoji:"🚦", difficulty:"beginner" },
+  { number:2, name:"Speed Challenge", emoji:"🏁", difficulty:"beginner" },
+  { number:3, name:"City Sprint", emoji:"🌆", difficulty:"intermediate" },
+  { number:4, name:"Turbo Race", emoji:"🚀", difficulty:"intermediate" },
+  { number:5, name:"Grand Champion", emoji:"🏆", difficulty:"advanced" }
+];
 
 const TOTAL_QUESTIONS = 15;
 const GAME_TIME = 120;
 const STARTING_LIVES = 5;
-
 function readStorage(key, fallback) {
   try {
     const value = localStorage.getItem(key);
@@ -91,6 +97,14 @@ function makeQuestion(operation, difficulty) {
   };
 }
 
+const makeSpeedyQuestion = (difficulty) => {
+  const operations = ["+", "-", "×", "÷"];
+  const randomOperation =
+    operations[Math.floor(Math.random() * operations.length)];
+
+  return makeQuestion(randomOperation, difficulty);
+};
+
 function App() {
   const [language,setLanguage] = useState("EN");
   const [page,setPage] = useState("home");
@@ -103,14 +117,20 @@ function App() {
   const [operation,setOperation] = useState("+");
   const [difficulty,setDifficulty] = useState("beginner");
   const [currentLevel,setCurrentLevel] = useState(null);
-
-  const [gameState,setGameState] = useState("setup");
+  const [currentWorld,setCurrentWorld] = useState("green");
+  
+const isPerQuestionTimer =
+  currentWorld === "speedy" ||
+  difficulty === "advanced" ||
+  (difficulty === "intermediate" &&
+    ["×", "÷", "*", "/"].includes(operation));  const [gameState,setGameState] = useState("setup");
   const [question,setQuestion] = useState(null);
   const [score,setScore] = useState(0);
   const [lives,setLives] = useState(STARTING_LIVES);
   const [timeLeft,setTimeLeft] = useState(GAME_TIME);
   const [correctAnswers,setCorrectAnswers] = useState(0);
   const [questionsAnswered,setQuestionsAnswered] = useState(0);
+  const [raceProgress,setRaceProgress] = useState(0);
   const [answered,setAnswered] = useState(false);
   const [lastAnswerCorrect,setLastAnswerCorrect] = useState(null);
   const [resultProcessed,setResultProcessed] = useState(false);
@@ -123,6 +143,13 @@ function App() {
     bestStars:{}
   }));
 
+    const [speedyProgress,setSpeedyProgress] = useState(() =>
+    readStorage("mathrush-speedycity-progress",{
+      unlockedLevel:1,
+      bestStars:{}
+    })
+  );
+
   const character = useMemo(
     () => characters.find(c => c.id === selectedCharacter) || characters[0],
     [selectedCharacter]
@@ -130,8 +157,9 @@ function App() {
 
   const isBM = language === "BM";
   const stars = score >= 150 ? 3 : score >= 70 ? 2 : score > 0 ? 1 : 0;
-  const currentLevelInfo = worldLevels.find(l => l.number === currentLevel);
-
+const currentLevelInfo = currentWorld === "speedy"
+  ? speedyLevels.find(l => l.number === currentLevel)
+  : worldLevels.find(l => l.number === currentLevel);
   useEffect(() => {
     localStorage.setItem("mathrush-coins",JSON.stringify(coins));
   },[coins]);
@@ -143,6 +171,10 @@ function App() {
   useEffect(() => {
     localStorage.setItem("mathrush-greenvalley-progress",JSON.stringify(progress));
   },[progress]);
+
+    useEffect(() => {
+    localStorage.setItem("mathrush-speedycity-progress",JSON.stringify(speedyProgress));
+  },[speedyProgress]);
 
   useEffect(() => {
     localStorage.setItem("mathrush-character",selectedCharacter);
@@ -160,8 +192,23 @@ function App() {
     const level = worldLevels.find(l => l.number === levelNumber);
     if (!level) return;
 
+    setCurrentWorld("green");
     setCurrentLevel(levelNumber);
     setOperation(level.operation);
+    setDifficulty(level.difficulty);
+    setGameState("setup");
+    go("challenge");
+  };
+
+  const selectSpeedyLevel = (levelNumber) => {
+    if (levelNumber > speedyProgress.unlockedLevel) return;
+
+    const level = speedyLevels.find(l => l.number === levelNumber);
+    if (!level) return;
+
+    setCurrentWorld("speedy");
+    setCurrentLevel(levelNumber);
+    setOperation("+");
     setDifficulty(level.difficulty);
     setGameState("setup");
     go("challenge");
@@ -173,64 +220,124 @@ function App() {
     setTimeLeft(GAME_TIME);
     setCorrectAnswers(0);
     setQuestionsAnswered(0);
+    setRaceProgress(0);
     setAnswered(false);
     setLastAnswerCorrect(null);
     setEarnedCoins(0);
     setResultProcessed(false);
-    setQuestion(makeQuestion(operation,difficulty));
+
+    setQuestion(
+      currentWorld === "speedy"
+        ? makeSpeedyQuestion(difficulty)
+        : makeQuestion(operation,difficulty)
+    );
+
     setGameState("playing");
     go("challenge");
   };
 
-  const answerQuestion = (choice) => {
-    if (answered || gameState !== "playing" || !question) return;
+const answerQuestion = (choice) => {
+  if (answered || gameState !== "playing" || !question) return;
 
-    setAnswered(true);
+  setAnswered(true);
 
-    const isCorrect = choice === question.answer;
-    const nextQuestionCount = questionsAnswered + 1;
+  const isCorrect = choice === question.answer;
+  const nextQuestionCount = questionsAnswered + 1;
 
-    setLastAnswerCorrect(isCorrect);
-    setQuestionsAnswered(nextQuestionCount);
+  setLastAnswerCorrect(isCorrect);
+  setQuestionsAnswered(nextQuestionCount);
 
+  if (isCorrect) {
+    const points = difficulty === "beginner" ? 10 : difficulty === "intermediate" ? 15 : 20;
+    setScore(prev => prev + points);
+    setCorrectAnswers(prev => prev + 1);
     if (isCorrect) {
-      const points = difficulty === "beginner" ? 10 : difficulty === "intermediate" ? 15 : 20;
-      setScore(prev => prev + points);
-      setCorrectAnswers(prev => prev + 1);
-    } else {
-      setLives(prev => Math.max(0,prev - 1));
+  const points = difficulty === "beginner" ? 10 : difficulty === "intermediate" ? 15 : 20;
+  setScore(prev => prev + points);
+  setCorrectAnswers(prev => prev + 1);
+
+  if (currentWorld === "speedy") {
+    setRaceProgress(prev => Math.min(100, prev + (100 / TOTAL_QUESTIONS)));
+  }
+}
+  } else {
+    setLives(prev => Math.max(0, prev - 1));
+  }
+
+  const willLoseLastLife = !isCorrect && lives <= 1;
+  const completedQuestions = nextQuestionCount >= TOTAL_QUESTIONS;
+
+  if (willLoseLastLife || completedQuestions) {
+    setTimeout(() => setGameState("result"), 550);
+    return;
+  }
+
+  setTimeout(() => {
+setQuestion(
+  currentWorld === "speedy"
+    ? makeSpeedyQuestion(difficulty)
+    : makeQuestion(operation, difficulty)
+);
+    if (isPerQuestionTimer) {
+      setTimeLeft(GAME_TIME);
     }
 
-    const willLoseLastLife = !isCorrect && lives <= 1;
-    const completedQuestions = nextQuestionCount >= TOTAL_QUESTIONS;
+    setAnswered(false);
+    setLastAnswerCorrect(null);
+  }, 550);
+};
 
-    if (willLoseLastLife || completedQuestions) {
-      setTimeout(() => setGameState("result"),550);
+
+useEffect(() => {
+  if (page !== "challenge" || gameState !== "playing" || answered) return;
+
+  if (timeLeft <= 0) {
+    if (!isPerQuestionTimer) {
+      setGameState("result");
+      return;
+    }
+
+    setAnswered(true);
+    setLastAnswerCorrect(false);
+    setLives(prev => Math.max(0, prev - 1));
+    setQuestionsAnswered(prev => prev + 1);
+
+    if (lives <= 1 || questionsAnswered + 1 >= TOTAL_QUESTIONS) {
+      setTimeout(() => setGameState("result"), 550);
       return;
     }
 
     setTimeout(() => {
-      setQuestion(makeQuestion(operation,difficulty));
+      setQuestion(
+  currentWorld === "speedy"
+    ? makeSpeedyQuestion(difficulty)
+    : makeQuestion(operation, difficulty)
+);
+      setTimeLeft(GAME_TIME);
       setAnswered(false);
       setLastAnswerCorrect(null);
-    },550);
-  };
+    }, 550);
 
-  useEffect(() => {
-    if (page !== "challenge" || gameState !== "playing") return;
+    return;
+  }
 
-    const timer = setInterval(() => {
-      setTimeLeft(prev => {
-        if (prev <= 1) {
-          setGameState("result");
-          return 0;
-        }
-        return prev - 1;
-      });
-    },1000);
+  const timer = setTimeout(() => {
+    setTimeLeft(prev => prev - 1);
+  }, 1000);
 
-    return () => clearInterval(timer);
-  },[page,gameState]);
+  return () => clearTimeout(timer);
+
+}, [
+  page,
+  gameState,
+  answered,
+  timeLeft,
+  isPerQuestionTimer,
+  lives,
+  questionsAnswered,
+  operation,
+  difficulty
+]);
 
   useEffect(() => {
     if (gameState !== "result" || resultProcessed) return;
@@ -242,25 +349,40 @@ function App() {
     setCoins(prev => prev + bonus);
 
     if (currentLevel) {
-      setProgress(prev => {
+      const updateProgress = (prev) => {
         const oldBest = prev.bestStars[currentLevel] || 0;
-        const newBest = Math.max(oldBest,stars);
+        const newBest = Math.max(oldBest, stars);
         const unlockNext = stars >= 2 && currentLevel < 5;
 
         return {
-          unlockedLevel:unlockNext
-            ? Math.max(prev.unlockedLevel,currentLevel + 1)
+          unlockedLevel: unlockNext
+            ? Math.max(prev.unlockedLevel, currentLevel + 1)
             : prev.unlockedLevel,
-          bestStars:{
+          bestStars: {
             ...prev.bestStars,
-            [currentLevel]:newBest
+            [currentLevel]: newBest
           }
         };
-      });
+      };
+
+      if (currentWorld === "speedy") {
+        setSpeedyProgress(updateProgress);
+      } else {
+        setProgress(updateProgress);
+      }
     }
 
     setResultProcessed(true);
-  },[gameState,resultProcessed,questionsAnswered,lives,correctAnswers,stars,currentLevel]);
+  }, [
+    gameState,
+    resultProcessed,
+    questionsAnswered,
+    lives,
+    correctAnswers,
+    stars,
+    currentLevel,
+    currentWorld
+  ]);
 
   const enterGuest = () => {
     const name = nickname.trim() || "Math Explorer";
@@ -413,21 +535,47 @@ const buyCharacter = (item) => {
               <div className="profile-info"><span>EXPLORER PROFILE</span><h2>{nickname}</h2><small>{character.name} · {character.role}</small></div>
               <span className="guest-pill">GUEST MODE</span>
             </div>
-            <div className="dashboard-stats">
-              <div><Coins/><b>{coins}</b><small>Coins</small></div>
-              <div><Award/><b>{Object.values(progress.bestStars).reduce((a,b) => a+b,0)}</b><small>Total stars</small></div>
-              <div><Trophy/><b>{progress.unlockedLevel}/5</b><small>Levels unlocked</small></div>
-            </div>
-            <button className="primary" onClick={() => go("worlds")}><Gamepad2 size={18}/> Explore Green Valley</button>
-          </div>
-        )}
 
-        {page === "characters" && (
-          <div className="content-page">
-            <div className="page-heading"><div className="eyebrow">YOUR COMPANION</div><h1>Choose your character</h1></div>
-            {renderCharacterCards()}
-          </div>
-        )}
+<div className="dashboard-stats">
+  <div><Coins/><b>{coins}</b><small>Coins</small></div>
+  <div><Award/><b>{Object.values(progress.bestStars).reduce((a,b) => a+b,0)}</b><small>Total stars</small></div>
+  <div><Trophy/><b>{progress.unlockedLevel}/5</b><small>Levels unlocked</small></div>
+</div>
+
+<div className="dashboard-explore-buttons">
+  <button
+    className="primary"
+    onClick={() => {
+      setCurrentWorld("green");
+      go("worlds");
+    }}
+  >
+    <Gamepad2 size={18}/> Explore Green Valley
+  </button>
+
+  <button
+    className="primary"
+    onClick={() => {
+      setCurrentWorld("speedy");
+      go("worlds");
+    }}
+  >
+    <Gamepad2 size={18}/> Explore Speedy City
+  </button>
+</div>
+</div>
+)}
+
+{page === "characters" && (
+  <div className="content-page">
+    <div className="page-heading">
+      <div className="eyebrow">YOUR COMPANION</div>
+      <h1>Choose your character</h1>
+    </div>
+    {renderCharacterCards()}
+  </div>
+)}
+
 
 
         {page === "shop" && (
@@ -544,6 +692,33 @@ const buyCharacter = (item) => {
                   <span><Heart size={18}/> {lives} {isBM ? "nyawa" : "lives"}</span>
                   <span><Star size={18}/> {score}</span>
                 </div>
+                {currentWorld === "speedy" && (
+  <div className="race-track">
+    <div className="race-track-label">
+      🏁 {isBM ? "PERLUMBAAN" : "RACE"}
+    </div>
+
+    <div className="race-road">
+      <div
+        className="race-car"
+        style={{ left: `${raceProgress}%` }}
+      >
+        🏎️
+      </div>
+      <span className="race-start">START</span>
+      <span className="race-finish">🏁</span>
+    </div>
+
+    <p className="race-progress-text">
+      {Math.round(raceProgress)}%
+    </p>
+    {raceProgress >= 100 && (
+  <div className="race-finish-message">
+    🏆 {isBM ? "PERLUMBAAN DIMENANGI!" : "RACE WON!"}
+  </div>
+)}
+  </div>
+)}
                 <div className="timer-track"><div className="timer-fill" style={{width:`${(timeLeft/GAME_TIME)*100}%`}}/></div>
                 <div className="eyebrow">{isBM ? "SOALAN MATEMATIK" : "MATH QUESTION"}</div>
                 <p>{isBM ? `Soalan ${questionsAnswered+1} daripada ${TOTAL_QUESTIONS}` : `Question ${questionsAnswered+1} of ${TOTAL_QUESTIONS}`}</p>
@@ -602,46 +777,139 @@ const buyCharacter = (item) => {
           </div>
         )}
 
-        {page === "worlds" && (
-          <div className="content-page world-map-page">
-            <div className="page-heading">
-              <div className="eyebrow">🗺️ EXPLORE NUMERIA</div>
-              <h1>{isBM ? "Peta Pengembaraan" : "Adventure World Map"}</h1>
-              <p>{isBM ? "Teroka dunia dan lengkapkan misi untuk membuka kawasan baharu!" : "Explore new worlds and complete missions to unlock new areas!"}</p>
-            </div>
+{page === "worlds" && (
+  <div className="content-page world-map-page">
+    <div className="page-heading">
+      <div className="eyebrow">🗺️ EXPLORE NUMERIA</div>
+      <h1>{isBM ? "Peta Pengembaraan" : "Adventure World Map"}</h1>
+      <p>{isBM ? "Teroka dunia dan lengkapkan misi untuk membuka kawasan baharu!" : "Explore new worlds and complete missions to unlock new areas!"}</p>
+    </div>
 
-            <div className="level-map">
-              <div className="map-world-title">
-                <h2>🌱 Green Valley</h2>
-                <p>{isBM ? "Mulakan pengembaraan matematik!" : "Start your math adventure!"}</p>
-              </div>
+    {/* WORLD 1 - GREEN VALLEY */}
+    <div className={`level-map green-valley-map ${currentWorld === "green" ? "world-selected" : ""}`}>
+      {currentWorld === "green" && (
+  <div className="world-selected-badge">✓ SELECTED</div>
+)}
+      <div className="map-world-title">
+        <h2>🌱 Green Valley</h2>
+        <p>{isBM ? "Mulakan pengembaraan matematik!" : "Start your math adventure!"}</p>
+      </div>
 
-              <div className="level-path">
-                {worldLevels.map(level => {
-                  const unlocked = level.number <= progress.unlockedLevel;
-                  const best = progress.bestStars[level.number] || 0;
+      
+<div className="level-path">
+  <svg className="level-route" viewBox="0 0 500 330" preserveAspectRatio="none">
+    <path
+      d="M135 20 C260 35 365 45 365 92.5 S260 155 135 165 S260 230 365 237.5 S260 300 135 310"
+      fill="none"
+      stroke="#fff5c5"
+      strokeWidth="9"
+      strokeDasharray="13 12"
+      strokeLinecap="round"
+    />
+  </svg>
 
-                  return (
-                    <button
-                      key={level.number}
-                      className={`level-node ${level.number === 1 ? "level-one" : ""} ${!unlocked ? "locked" : ""}`}
-                      disabled={!unlocked}
-                      onClick={() => selectLevel(level.number)}
-                      title={level.name}
-                    >
-                      <span>{unlocked ? (best ? "⭐" : level.emoji) : "🔒"}</span>
-                      <b>{level.number}</b>
-                      {best > 0 && <small>{best}★</small>}
-                    </button>
-                  );
-                })}
-                <div className="map-finish">🏰</div>
-              </div>
-              <p style={{textAlign:"center",fontWeight:800}}>Unlocked: {progress.unlockedLevel}/5</p>
-            </div>
-          </div>
-        )}
+  {worldLevels.map(level => {
+    const unlocked = level.number <= progress.unlockedLevel;
+    const best = progress.bestStars[level.number] || 0;
+    const points = [
+      { x: 135, y: 20 },
+      { x: 365, y: 92.5 },
+      { x: 135, y: 165 },
+      { x: 365, y: 237.5 },
+      { x: 135, y: 310 }
+    ];
+    const point = points[level.number - 1];
 
+    return (
+      <button
+        key={level.number}
+        className={`level-node ${level.number === 1 ? "level-one" : ""} ${!unlocked ? "locked" : ""}`}
+        style={{
+          left: `${point.x / 5}%`,
+          top: `${point.y / 330 * 100}%`
+        }}
+        disabled={!unlocked}
+        onClick={() => selectLevel(level.number)}
+        title={level.name}
+      >
+        <span>{unlocked ? (best ? "⭐" : level.emoji) : "🔒"}</span>
+        <b>{level.number}</b>
+        {best > 0 && <small>{best}★</small>}
+      </button>
+    );
+  })}
+
+  <div className="map-finish">🏰</div>
+</div>
+
+      <p style={{textAlign:"center",fontWeight:800}}>
+        Unlocked: {progress.unlockedLevel}/5
+      </p>
+    </div>
+
+    {/* WORLD 2 - SPEEDY CITY */}
+<div className={`level-map speedy-city-map ${currentWorld === "speedy" ? "world-selected" : ""}`}>
+  {currentWorld === "speedy" && (
+    <div className="world-selected-badge">✓ SELECTED</div>
+  )}
+      <div className="map-world-title">
+        <h2>🏎️ Speedy City</h2>
+        <p>{isBM ? "Pecut ke garisan penamat dengan kepantasan matematik!" : "Race to the finish with your math skills!"}</p>
+      </div>
+
+      
+<div className="level-path">
+  <svg className="level-route" viewBox="0 0 500 330" preserveAspectRatio="none">
+    <path
+      d="M135 20 C260 35 365 45 365 92.5 S260 155 135 165 S260 230 365 237.5 S260 300 135 310"
+      fill="none"
+      stroke="#34495e"
+      strokeWidth="9"
+      strokeDasharray="13 12"
+      strokeLinecap="round"
+    />
+  </svg>
+
+  {speedyLevels.map(level => {
+    const unlocked = level.number <= speedyProgress.unlockedLevel;
+    const best = speedyProgress.bestStars[level.number] || 0;
+    const points = [
+      { x: 135, y: 20 },
+      { x: 365, y: 92.5 },
+      { x: 135, y: 165 },
+      { x: 365, y: 237.5 },
+      { x: 135, y: 310 }
+    ];
+    const point = points[level.number - 1];
+
+    return (
+      <button
+        key={level.number}
+        className={`level-node ${level.number === 1 ? "level-one" : ""} ${!unlocked ? "locked" : ""}`}
+        style={{
+          left: `${point.x / 5}%`,
+          top: `${point.y / 330 * 100}%`
+        }}
+        disabled={!unlocked}
+        onClick={() => selectSpeedyLevel(level.number)}
+        title={level.name}
+      >
+        <span>{unlocked ? (best ? "⭐" : level.emoji) : "🔒"}</span>
+        <b>{level.number}</b>
+        {best > 0 && <small>{best}★</small>}
+      </button>
+    );
+  })}
+
+  <div className="map-finish">🏁</div>
+</div>
+
+      <p style={{textAlign:"center",fontWeight:800}}>
+        Unlocked: {speedyProgress.unlockedLevel}/5
+      </p>
+    </div>
+  </div>
+)}
         {page === "rewards" && (
           <div className="content-page">
             <div className="page-heading"><h1>Rewards</h1><p>Complete challenges to earn stars and coins.</p></div>
